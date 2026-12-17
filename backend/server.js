@@ -7,13 +7,17 @@ import { attachCollaboration } from './sockets/collaboration.js';
 import { subscribeToNotifications } from './sockets/notification-bridge.js';
 import { startRuntime } from './utils/startup.js';
 
-await startRuntime('API', async () => {
+await startRuntime('API', async setStage => {
   const config = readConfig();
+  setStage('MongoDB connection');
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+  setStage('MongoDB index initialization');
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+  setStage('HTTP and Socket.IO initialization');
   const events = new EventEmitter();
   const server = createServer(createApp(config, { events }));
   const io = attachCollaboration(server, config, events);
+  setStage('HTTP listen');
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(config.PORT, config.HOST, () => {
@@ -21,6 +25,7 @@ await startRuntime('API', async () => {
       resolve();
     });
   });
+  setStage('notification subscription');
   const unsubscribe = subscribeToNotifications(config, events);
   console.info(`PulseOps API listening on port ${config.PORT}`);
   return async () => { unsubscribe(); await io.close(); };
