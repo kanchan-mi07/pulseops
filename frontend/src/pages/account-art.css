@@ -1,0 +1,17 @@
+.account.account-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 0 1rem; max-width: 48rem; }
+.account-entry > .brand { grid-column: 1 / -1; justify-self: start; }
+.account-entry > .panel { margin-bottom: 0; }
+.account-art {
+  min-height: 20rem;
+  border: 1px solid var(--line);
+  border-radius: 1.05rem;
+  background: var(--surface) url('../assets/server-racks.jpg') center / cover no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-art { animation: account-art-in 360ms ease-out both; }
+  @keyframes account-art-in { from { opacity: .55; transform: translateX(.35rem); } }
+}
+@media (max-width: 650px) {
+  .account.account-entry { display: block; max-width: 31rem; }
+  .account-art { display: none; }
+}

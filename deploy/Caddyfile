@@ -1,0 +1,19 @@
+{$PULSEOPS_DOMAIN} {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io /socket.io/*
+	handle @backend {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		root * /srv
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy strict-origin-when-cross-origin
+			X-Frame-Options DENY
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}

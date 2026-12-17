@@ -1,0 +1,62 @@
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  env_file:
+    - deploy/production.env
+  environment:
+    NODE_ENV: production
+    HOST: 0.0.0.0
+    PORT: '4000'
+    APP_ORIGIN: https://${PULSEOPS_DOMAIN:?Set PULSEOPS_DOMAIN in deploy/production.env}
+    TRUST_PROXY_HOPS: '1'
+    REDIS_URL: redis://redis:6379
+  depends_on:
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 30s
+  worker:
+    <<: *backend
+    command: ["node", "backend/worker.js"]
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      PULSEOPS_DOMAIN: ${PULSEOPS_DOMAIN:?Set PULSEOPS_DOMAIN in deploy/production.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  caddy_data:
+  caddy_config:
